@@ -7,14 +7,14 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884
 const DEFAULT_STATE = {
   live: true,
   name: 'Angus',
-  rating: 15000,
+  rating: 16590,
   missions: [
-    { t: '今天打 10 首', d: 0, n: 10 },
-    { t: '拿 1 个 AP', d: 0, n: 1 },
+    { t: 'Play 10 songs', d: 0, n: 10 },
+    { t: 'Get 1 AP', d: 0, n: 1 },
     { t: 'Rating +10', d: 0, n: 10 }
   ],
-  bubble: '欢迎来到直播间！一起打 maimai 吧～',
-  comp: 'pink',        // pink | mint | sky | custom
+  bubble: "Welcome! Let's play maimai~",
+  comp: 'clock',       // clock | pink | mint | sky | custom
   img: '',             // custom companion image (data:image/... or https://)
   side: 'right',       // left | right
   scale: 1,
@@ -23,9 +23,11 @@ const DEFAULT_STATE = {
   showHud: true,
   showMission: true,
   showComp: true,
+  autoSleep: true,     // doze off after a few idle minutes
   ts: 0
 };
 
+const COMPS = ['clock', 'pink', 'mint', 'sky', 'custom'];
 const clampNum = (v, lo, hi, dflt) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; };
 const str = (v, max, dflt) => (typeof v === 'string' ? v.slice(0, max) : dflt);
 
@@ -44,7 +46,7 @@ function cleanState(s) {
       n: Math.round(clampNum(m && m.n, 1, 9999, 1))
     })),
     bubble: str(s.bubble, 80, ''),
-    comp: ['pink', 'mint', 'sky', 'custom'].includes(s.comp) ? s.comp : d.comp,
+    comp: COMPS.includes(s.comp) ? s.comp : d.comp,
     img: /^data:image\/(png|jpeg|webp|gif);base64,/.test(img) || /^https:\/\//.test(img) ? img : '',
     side: s.side === 'left' ? 'left' : 'right',
     scale: clampNum(s.scale, 0.4, 2, 1),
@@ -53,6 +55,7 @@ function cleanState(s) {
     showHud: s.showHud !== false,
     showMission: s.showMission !== false,
     showComp: s.showComp !== false,
+    autoSleep: s.autoSleep !== false,
     ts: clampNum(s.ts, 0, 1e15, 0)
   };
 }
@@ -134,10 +137,10 @@ function companionSVG(preset) {
 }
 
 const FX_TEXT = {
-  FC: { big: 'FULL COMBO!', line: 'FC 了！好厉害！' },
-  FCP: { big: 'FULL COMBO+', line: 'FC+！手好稳～' },
-  AP: { big: 'ALL PERFECT!', line: 'AP！！完美！！' },
-  APP: { big: 'ALL PERFECT+', line: '理论值级别…太强了！' },
-  NEW: { big: 'NEW RECORD!', line: '刷新纪录啦！' },
-  UP: { big: 'RATING UP!', line: 'Rating 上升！' }
+  FC: { big: 'FULL COMBO!', line: 'Full combo! Amazing!' },
+  FCP: { big: 'FULL COMBO+', line: 'FC+! So steady~' },
+  AP: { big: 'ALL PERFECT!', line: 'ALL PERFECT!! Flawless!' },
+  APP: { big: 'ALL PERFECT+', line: "AP+... that's insane!" },
+  NEW: { big: 'NEW RECORD!', line: 'New personal best!' },
+  UP: { big: 'RATING UP!', line: 'Rating went up!' }
 };
