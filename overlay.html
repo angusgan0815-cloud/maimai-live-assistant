@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>maimai Live Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
+  body { font-family: 'M PLUS Rounded 1c', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #fff; }
+  .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* Top HUD: compact, top edge only */
+  #hud { position: absolute; left: 50%; transform: translateX(-50%); top: calc(10px + var(--hudTop, 0px));
+    display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
+    background: rgba(20, 16, 40, .62); border: 2px solid rgba(255,255,255,.55); white-space: nowrap;
+    font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .live { display: flex; align-items: center; gap: 5px; background: #ff2d55; padding: 2px 9px; border-radius: 999px; font-weight: 800; font-size: 12px; letter-spacing: .5px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.2s infinite; }
+  .live.off { background: #666; } .live.off i { animation: none; opacity: .6; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  #name { font-weight: 800; text-shadow: 0 1px 2px #000; }
+  .rating { font-weight: 800; padding: 1px 10px; border-radius: 8px; color: #3a2400;
+    background: linear-gradient(90deg, #ff9a9e, #fad0c4, #fbc2eb, #a6c1ee, #84fab0, #fee140); font-variant-numeric: tabular-nums; }
+  .rating small { font-size: 10px; opacity: .75; margin-right: 3px; }
+
+  /* Missions: small card under HUD, left edge */
+  #missions { position: absolute; left: 8px; top: calc(56px + var(--hudTop, 0px)); width: 168px; padding: 7px 9px;
+    border-radius: 12px; background: rgba(20, 16, 40, .58); border: 2px solid rgba(255,255,255,.45); font-size: 12px; }
+  #missions h4 { margin: 0 0 4px; font-size: 12px; color: #ffd84d; }
+  .m { margin: 4px 0; } .m.done .mt { text-decoration: line-through; opacity: .7; }
+  .mt { display: flex; justify-content: space-between; gap: 6px; text-shadow: 0 1px 2px #000; }
+  .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; margin-top: 2px; }
+  .bar b { display: block; height: 100%; background: linear-gradient(90deg, #ff7eb6, #ffd84d); transition: width .4s; }
+  .m.done .bar b { background: #4ade80; }
+
+  /* Companion: bottom corner */
+  #comp { position: absolute; bottom: calc(6px + var(--compBottom, 0px)); width: calc(130px * var(--scale, 1)); }
+  #comp.right { right: 6px; } #comp.left { left: 6px; }
+  #comp .char { animation: float 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+  #comp .char img, #comp .char svg { width: 100%; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+  @keyframes float { 50% { transform: translateY(-6px); } }
+  .comp-svg .eyes { transform-origin: 100px 96px; animation: blink 4.2s infinite; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  .comp-svg .head { transform-origin: 100px 150px; animation: tilt 6s ease-in-out infinite; }
+  @keyframes tilt { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+  #comp.cheer .char { animation: jump .45s ease-out 3; }
+  #comp.cheer .arm-l { transform: rotate(40deg); transform-origin: 64px 156px; }
+  #comp.cheer .arm-r { transform: rotate(-40deg); transform-origin: 136px 156px; }
+  @keyframes jump { 50% { transform: translateY(-22px) scale(1.04); } }
+
+  #bubble { position: absolute; bottom: 100%; margin-bottom: 4px; max-width: 190px; width: max-content; padding: 7px 11px;
+    background: #fff; color: #3b2b55; border-radius: 14px; font-size: 13px; line-height: 1.35; border: 2px solid #ff7eb6;
+    box-shadow: 0 3px 10px rgba(0,0,0,.2); animation: pop .3s ease-out; }
+  #comp.right #bubble { right: 30%; } #comp.left #bubble { left: 30%; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  /* Celebration banner: upper area, short, never parks over the playfield */
+  #fx { position: absolute; left: 0; right: 0; top: calc(26% + var(--hudTop, 0px)); text-align: center; pointer-events: none; }
+  #fx span { display: inline-block; font-size: 40px; font-weight: 800; letter-spacing: 1px;
+    background: linear-gradient(90deg, #ff5fa2, #ffd84d, #5fd3b7, #6ab8ff, #b57bff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 1.5px #fff; filter: drop-shadow(0 3px 0 rgba(60,20,90,.6)); animation: banner 2.6s ease-out forwards; }
+  @keyframes banner { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+  canvas { position: absolute; inset: 0; pointer-events: none; }
+
+  /* Single-widget modes: the element fills its own PRISM widget box */
+  body.w-status #hud { top: 50%; transform: translate(-50%, -50%); }
+  body.w-mission #missions { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  body.w-airi #comp { left: 50%; right: auto; transform: translateX(-50%); bottom: 4px; width: min(80vw, calc(130px * var(--scale, 1) * 1.6)); }
+  body.w-airi #bubble { left: 50% !important; right: auto !important; transform: translateX(-50%); }
+  #conn { position: absolute; right: 4px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: #f87171; opacity: .7; }
+  #conn.online { background: #4ade80; opacity: .35; }
+</style>
+</head>
+<body>
+<div id="hud"><span class="live" id="live"><i></i>LIVE</span><span id="name"></span><span class="rating"><small>RATING</small><span id="rating"></span></span></div>
+<div id="missions"><h4>今日任务</h4><div id="mlist"></div></div>
+<div id="comp" class="right"><div id="bubble" class="hidden"></div><div class="char" id="char"></div></div>
+<div id="fx"></div>
+<canvas id="cv"></canvas>
+<div id="conn" title="sync"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js"></script>
+<script src="shared.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const room = (q.get('room') || '').replace(/[^a-z0-9]/gi, '').slice(0, 32);
+  const w = ['status', 'mission', 'airi'].includes(q.get('widget')) ? q.get('widget') : 'all';
+  document.body.classList.add('w-' + w);
+  let st = cleanState(q.get('s') ? b64d(q.get('s')) : DEFAULT_STATE);
+  let lastCompKey = '', bubbleTimer = null, lastBubble = null;
+
+  function render(s) {
+    st = s;
+    const r = document.documentElement.style;
+    r.setProperty('--hudTop', s.hudTop + 'px');
+    r.setProperty('--compBottom', s.compBottom + 'px');
+    r.setProperty('--scale', s.scale);
+    $('hud').classList.toggle('hidden', !(s.showHud && (w === 'all' || w === 'status')));
+    $('missions').classList.toggle('hidden', !(s.showMission && (w === 'all' || w === 'mission')));
+    $('comp').classList.toggle('hidden', !(s.showComp && (w === 'all' || w === 'airi')));
+    $('live').classList.toggle('off', !s.live);
+    $('live').lastChild.textContent = s.live ? 'LIVE' : 'OFF';
+    $('name').textContent = s.name;
+    $('rating').textContent = s.rating;
+    $('mlist').replaceChildren(...s.missions.filter(m => m.t).map(m => {
+      const el = document.createElement('div');
+      el.className = 'm' + (m.d >= m.n ? ' done' : '');
+      el.innerHTML = '<div class="mt"><span></span><span></span></div><div class="bar"><b></b></div>';
+      el.querySelector('.mt span').textContent = (m.d >= m.n ? '✓ ' : '') + m.t;
+      el.querySelector('.mt span:last-child').textContent = Math.min(m.d, m.n) + '/' + m.n;
+      el.querySelector('b').style.width = Math.min(100, m.d / m.n * 100) + '%';
+      return el;
+    }));
+    $('comp').className = s.side + ($('comp').classList.contains('cheer') ? ' cheer' : '') + ($('comp').classList.contains('hidden') ? ' hidden' : '');
+    const key = s.comp + '|' + (s.comp === 'custom' ? s.img : '');
+    if (key !== lastCompKey) {
+      lastCompKey = key;
+      if (s.comp === 'custom' && s.img) {
+        const img = new Image(); img.alt = ''; img.src = s.img; $('char').replaceChildren(img);
+      } else $('char').innerHTML = companionSVG(s.comp === 'custom' ? 'pink' : s.comp);
+    }
+    if (s.bubble !== lastBubble) { lastBubble = s.bubble; say(s.bubble, 0); }
+  }
+
+  function say(text, ms) {
+    const b = $('bubble');
+    clearTimeout(bubbleTimer);
+    if (!text) { b.classList.add('hidden'); return; }
+    b.textContent = text;
+    b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    if (ms) bubbleTimer = setTimeout(() => say(st.bubble, 0), ms);
+  }
+
+  // Confetti, drawn only during a celebration
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let parts = [], raf = 0;
+  function confetti() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#ff5fa2', '#ffd84d', '#5fd3b7', '#6ab8ff', '#b57bff', '#fff'];
+    for (let i = 0; i < 110; i++) parts.push({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .3,
+      vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3.5, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3,
+      s: 5 + Math.random() * 6, c: cols[i % cols.length] });
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    parts = parts.filter(p => p.y < cv.height + 20);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+    }
+    raf = parts.length ? requestAnimationFrame(tick) : 0;
+  }
+
+  function fx(m) {
+    if (m.fx === 'SAY') { say(String(m.text || '').slice(0, 80), 8000); return; }
+    const t = FX_TEXT[m.fx]; if (!t) return;
+    if (w === 'all' || w === 'status') {
+      const span = document.createElement('span'); span.textContent = t.big;
+      $('fx').replaceChildren(span); setTimeout(() => span.remove(), 2700);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
+    }
+    const c = $('comp'); c.classList.add('cheer'); setTimeout(() => c.classList.remove('cheer'), 1500);
+    say(t.line, 6000);
+  }
+
+  render(st);
+  if (room && !q.get('preview')) connectSync(room, {  // preview iframe is driven directly by the control page
+    onStatus: s => $('conn').className = s === 'online' ? 'online' : '',
+    onState: s => render(s),
+    onFx: fx
+  });
+  else $('conn').remove();
+  window.__overlay = { render, fx, get state() { return st; } }; // for local tests
+}
+</script>
+</body>
+</html>
