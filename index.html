@@ -38,7 +38,7 @@
   .mrow .step button { flex: 1; min-height: 40px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .chips button { min-height: 38px; font-weight: 500; font-size: 14px; background: #ffe6f2; color: #8a2457; }
-  .comps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .comps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .comps button { padding: 4px; min-height: 80px; background: #faf5ff; border: 3px solid transparent; }
   .comps button[aria-pressed=true] { border-color: var(--pink); background: #fff0f7; }
   .comps svg, .comps img { width: 100%; height: 64px; object-fit: contain; }
@@ -104,8 +104,11 @@
     <label for="bubble">常驻对话（一直显示）</label>
     <div class="row"><input type="text" id="bubble" maxlength="80"><button id="clearBubble">清空</button></div>
     <label for="say">临时说一句（8 秒后恢复）</label>
-    <div class="row"><input type="text" id="say" maxlength="80" placeholder="例如：谢谢 XXX 的关注！"><button class="main" id="sayBtn">发送</button></div>
+    <div class="row"><input type="text" id="say" maxlength="80" placeholder="例如：Thanks for the follow, XXX!"><button class="main" id="sayBtn">发送</button></div>
     <div class="chips" id="chips"></div>
+    <p class="note">直播画面上显示的是英文。</p>
+    <div class="row" style="margin-top:10px"><button id="sleepBtn">😴 让她睡觉</button><button id="wakeBtn">☀ 叫醒她</button></div>
+    <div class="toggles"><label><input type="checkbox" id="autoSleep"> 3 分钟没动静就自动睡觉</label></div>
   </section>
 
   <section>
@@ -113,7 +116,7 @@
     <div class="comps" id="comps"></div>
     <label for="upload">用自己的角色图（PNG/GIF，透明背景最好）</label>
     <input type="file" id="upload" accept="image/png,image/gif,image/webp,image/jpeg">
-    <p class="note">内置三个是原创占位角色。你的 RIS 图可以在这里上传。</p>
+    <p class="note">时钟少女会眨眼、呼吸，没动静会睡觉。小粉、薄荷、天蓝是备用角色。</p>
   </section>
 
   <section>
@@ -151,6 +154,13 @@
   let room = (q.get('room') || ls.get('mla_room') || newRoom()).replace(/[^a-z0-9]/gi, '').slice(0, 32);
   ls.set('mla_room', room);
   let st; try { st = cleanState(JSON.parse(ls.get('mla_state'))); } catch { st = cleanState(DEFAULT_STATE); }
+  if (ls.get('mla_v') !== '2') {  // v1 shipped Chinese on-stream defaults and a placeholder rating
+    if (st.rating === 15000) st.rating = DEFAULT_STATE.rating;
+    st.missions = st.missions.map((m, i) => /[一-鿿]/.test(m.t) ? { ...m, t: DEFAULT_STATE.missions[i].t } : m);
+    if (/[一-鿿]/.test(st.bubble)) st.bubble = DEFAULT_STATE.bubble;
+    if (st.comp === 'pink') st.comp = 'clock';
+    ls.set('mla_v', '2'); ls.set('mla_state', JSON.stringify(st));
+  }
   let sync, pushTimer;
 
   const toast = t => { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600); };
@@ -169,7 +179,7 @@
   // ---- fill the form from state
   function fill() {
     $('live').checked = st.live; $('name').value = st.name; $('rating').value = st.rating; $('bubble').value = st.bubble;
-    for (const k of ['showHud', 'showMission', 'showComp']) $(k).checked = st[k];
+    for (const k of ['showHud', 'showMission', 'showComp', 'autoSleep']) $(k).checked = st[k];
     $('side').value = st.side;
     for (const k of ['scale', 'compBottom', 'hudTop']) { $(k).value = st[k]; $(k + 'V').textContent = k === 'scale' ? st.scale + '×' : st[k] + 'px'; }
     drawMissions(); drawComps();
@@ -199,14 +209,14 @@
     it.d = d === 0 ? 0 : Math.max(0, it.d + d);
     $('md' + b.dataset.m).value = it.d;
     push();
-    if (!wasDone && it.d >= it.n && sync) sync.sendFx({ fx: 'SAY', text: '任务完成：' + it.t + '！' });
+    if (!wasDone && it.d >= it.n && sync) sync.sendFx({ fx: 'SAY', text: 'Mission complete: ' + it.t + '!' });
   });
 
-  const COMP_NAMES = { pink: '小粉', mint: '薄荷', sky: '天蓝', custom: '我的图' };
+  const COMP_NAMES = { clock: '时钟少女', pink: '小粉', mint: '薄荷', sky: '天蓝', custom: '我的图' };
   function drawComps() {
-    $('comps').innerHTML = ['pink', 'mint', 'sky', 'custom'].map(k =>
-      `<button data-c="${k}" aria-pressed="${st.comp === k}">${k === 'custom' ? (st.img ? '<img alt="">' : '<svg viewBox="0 0 10 10"><text x="5" y="7" font-size="6" text-anchor="middle">＋</text></svg>') : companionSVG(k)}<span>${COMP_NAMES[k]}</span></button>`).join('');
-    const img = $('comps').querySelector('img'); if (img) img.src = st.img;
+    $('comps').innerHTML = COMPS.map(k =>
+      `<button data-c="${k}" aria-pressed="${st.comp === k}">${k === 'clock' ? '<img alt="" src="awake.webp">' : k === 'custom' ? (st.img ? '<img alt="" class="mine">' : '<svg viewBox="0 0 10 10"><text x="5" y="7" font-size="6" text-anchor="middle">＋</text></svg>') : companionSVG(k)}<span>${COMP_NAMES[k]}</span></button>`).join('');
+    const img = $('comps').querySelector('img.mine'); if (img) img.src = st.img;
   }
   $('comps').addEventListener('click', e => {
     const b = e.target.closest('button[data-c]'); if (!b) return;
@@ -234,7 +244,7 @@
   document.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => { st.rating += Number(b.dataset.r); $('rating').value = st.rating; push(); });
   $('bubble').oninput = e => { st.bubble = e.target.value; push(); };
   $('clearBubble').onclick = () => { st.bubble = ''; $('bubble').value = ''; push(); };
-  for (const k of ['showHud', 'showMission', 'showComp']) $(k).onchange = e => { st[k] = e.target.checked; push(); };
+  for (const k of ['showHud', 'showMission', 'showComp', 'autoSleep']) $(k).onchange = e => { st[k] = e.target.checked; push(); };
   $('side').onchange = e => { st.side = e.target.value; push(); };
   for (const k of ['scale', 'compBottom', 'hudTop']) $(k).oninput = e => { st[k] = Number(e.target.value); $(k + 'V').textContent = k === 'scale' ? st.scale + '×' : st[k] + 'px'; push(); };
 
@@ -245,8 +255,10 @@
     if (!sync || !sync.sendFx(m)) toast('还没连上，直播画面收不到');
   }
   document.querySelectorAll('button[data-fx]').forEach(b => b.onclick = () => fx({ fx: b.dataset.fx }));
+  $('sleepBtn').onclick = () => fx({ fx: 'SLEEP' });
+  $('wakeBtn').onclick = () => fx({ fx: 'WAKE' });
   $('sayBtn').onclick = () => { const t = $('say').value.trim(); if (!t) return; fx({ fx: 'SAY', text: t }); $('say').value = ''; };
-  const LINES = ['欢迎新朋友！', '谢谢关注～', '下一首打什么？留言告诉我！', '手热了，冲 AP！', '休息一下，马上回来', '谢谢大家今天陪我！'];
+  const LINES = ['Welcome, new friend!', 'Thanks for the follow~', 'Which song next? Tell me in chat!', 'Warmed up, going for AP!', 'Short break, be right back', 'Thanks for hanging out today!'];
   $('chips').innerHTML = LINES.map(t => `<button>${t}</button>`).join('');
   $('chips').onclick = e => { if (e.target.tagName === 'BUTTON') fx({ fx: 'SAY', text: e.target.textContent }); };
 
