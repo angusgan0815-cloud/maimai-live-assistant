@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>maimai 直播助手 控制台</title>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #fff4fa; --ink: #2d2140; --card: #fff; --pink: #ff4f9a; --line: #f3cfe1; --mute: #8a7b99; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'M PLUS Rounded 1c', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  header { background: linear-gradient(120deg, #ff4f9a, #b57bff 60%, #6ab8ff); color: #fff; padding: 18px 16px 22px; }
+  header h1 { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 800; }
+  header p { margin: 6px 0 0; font-size: 14px; opacity: .92; }
+  .status { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: rgba(255,255,255,.22); padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+  .status i { width: 9px; height: 9px; border-radius: 50%; background: #fbbf24; }
+  .status.online i { background: #4ade80; } .status.offline i { background: #f87171; }
+  main { max-width: 1100px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) { main { grid-template-columns: minmax(0, 1fr) 340px; } aside { grid-column: 2; grid-row: 1 / span 9; position: sticky; top: 12px; align-self: start; } }
+  section { background: var(--card); border-radius: 16px; padding: 14px; border: 2px solid var(--line); }
+  h2 { margin: 0 0 10px; font-size: 18px; }
+  label { display: block; font-size: 14px; color: var(--mute); margin: 8px 0 4px; }
+  input[type=text], input[type=number], select { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+  input:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid #b57bff; outline-offset: 1px; }
+  button { font: inherit; font-weight: 800; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 0; background: #f2e6ff; color: #4b2a7a; cursor: pointer; }
+  button.main { background: var(--pink); color: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1 1 auto; }
+  .tag { font-size: 12px; background: #fff0c2; color: #7a5600; padding: 1px 8px; border-radius: 999px; font-weight: 800; }
+  .fx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .fx button { min-height: 58px; font-size: 17px; color: #fff; }
+  .fx button:nth-child(1) { background: #ff9f1c; } .fx button:nth-child(2) { background: #ff6b6b; }
+  .fx button:nth-child(3) { background: #f5b700; color: #3a2400; } .fx button:nth-child(4) { background: #e4a700; color: #3a2400; }
+  .fx button:nth-child(5) { background: #5fd3b7; } .fx button:nth-child(6) { background: #6ab8ff; }
+  .mrow { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 6px; margin-bottom: 8px; }
+  .mrow .step { grid-column: 1 / -1; display: flex; gap: 6px; }
+  .mrow .step button { flex: 1; min-height: 40px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chips button { min-height: 38px; font-weight: 500; font-size: 14px; background: #ffe6f2; color: #8a2457; }
+  .comps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .comps button { padding: 4px; min-height: 80px; background: #faf5ff; border: 3px solid transparent; }
+  .comps button[aria-pressed=true] { border-color: var(--pink); background: #fff0f7; }
+  .comps svg, .comps img { width: 100%; height: 64px; object-fit: contain; }
+  .comps span { display: block; font-size: 12px; }
+  .links .link { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+  .links code { flex: 1; font-size: 12px; background: #faf5ff; padding: 8px; border-radius: 8px; overflow-wrap: anywhere; }
+  .links .link button { flex: none; }
+  .preview { aspect-ratio: 9 / 16; width: 100%; max-width: 300px; margin: 0 auto; border-radius: 14px; overflow: hidden; position: relative;
+    background: repeating-linear-gradient(45deg, #2b2346 0 14px, #322a52 14px 28px); }
+  .preview .play { position: absolute; left: 8%; right: 8%; top: 30%; bottom: 22%; border-radius: 50%; border: 3px dashed rgba(255,255,255,.35); display: grid; place-items: center; color: rgba(255,255,255,.55); font-size: 13px; text-align: center; }
+  .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  .note { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+  .toggles label { display: flex; gap: 6px; align-items: center; color: var(--ink); margin: 0; font-size: 15px; min-height: 44px; }
+  .toggles input { width: 22px; height: 22px; accent-color: var(--pink); }
+  input[type=range] { width: 100%; accent-color: var(--pink); min-height: 32px; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2d2140; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>maimai 直播助手</h1>
+  <p>手机改这里，PRISM 里的 overlay 会实时更新。所有数值都是你手动输入的。</p>
+  <span class="status" id="status"><i></i><span>连接中…</span></span>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2>直播画面预览</h2>
+      <div class="preview"><div class="play">maimai 画面区<br>（不要挡这里）</div><iframe id="pv" title="overlay 预览"></iframe></div>
+      <p class="note">虚线圈是游戏画面位置的参考，HUD 和角色应该在圈外。</p>
+    </section>
+  </aside>
+
+  <section>
+    <h2>庆祝特效</h2>
+    <div class="fx">
+      <button data-fx="FC">FC</button><button data-fx="FCP">FC+</button>
+      <button data-fx="AP">AP</button><button data-fx="APP">AP+</button>
+      <button data-fx="NEW">新纪录</button><button data-fx="UP">Rating ↑</button>
+    </div>
+    <p class="note">打完一首按一下。特效约 2.5 秒，在画面上方，不停在游戏区。</p>
+  </section>
+
+  <section>
+    <h2>玩家状态 <span class="tag">手动输入</span></h2>
+    <div class="toggles"><label><input type="checkbox" id="live"> 直播中（LIVE）</label></div>
+    <label for="name">名字</label><input type="text" id="name" maxlength="24">
+    <label for="rating">Rating</label>
+    <div class="row"><input type="number" id="rating" inputmode="numeric" min="0" max="99999"><button data-r="1">+1</button><button data-r="10">+10</button></div>
+  </section>
+
+  <section>
+    <h2>今日任务 <span class="tag">手动输入</span></h2>
+    <div id="missions"></div>
+    <p class="note">任务名留空就不会显示。</p>
+  </section>
+
+  <section>
+    <h2>角色对话</h2>
+    <label for="bubble">常驻对话（一直显示）</label>
+    <div class="row"><input type="text" id="bubble" maxlength="80"><button id="clearBubble">清空</button></div>
+    <label for="say">临时说一句（8 秒后恢复）</label>
+    <div class="row"><input type="text" id="say" maxlength="80" placeholder="例如：谢谢 XXX 的关注！"><button class="main" id="sayBtn">发送</button></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section>
+    <h2>直播伙伴</h2>
+    <div class="comps" id="comps"></div>
+    <label for="upload">用自己的角色图（PNG/GIF，透明背景最好）</label>
+    <input type="file" id="upload" accept="image/png,image/gif,image/webp,image/jpeg">
+    <p class="note">内置三个是原创占位角色。你的 RIS 图可以在这里上传。</p>
+  </section>
+
+  <section>
+    <h2>位置和显示</h2>
+    <div class="toggles">
+      <label><input type="checkbox" id="showHud"> 顶部状态</label>
+      <label><input type="checkbox" id="showMission"> 任务</label>
+      <label><input type="checkbox" id="showComp"> 角色</label>
+    </div>
+    <label for="side">角色位置</label>
+    <select id="side"><option value="right">右下</option><option value="left">左下</option></select>
+    <label for="scale">角色大小 <span id="scaleV"></span></label><input type="range" id="scale" min="0.4" max="2" step="0.05">
+    <label for="compBottom">角色往上移 <span id="compBottomV"></span></label><input type="range" id="compBottom" min="0" max="500" step="2">
+    <label for="hudTop">顶部状态往下移 <span id="hudTopV"></span></label><input type="range" id="hudTop" min="0" max="300" step="2">
+  </section>
+
+  <section class="links">
+    <h2>PRISM 链接</h2>
+    <p class="note" style="margin-top:0">在 PRISM 加「网页 / Web Widget」，贴下面的链接。只要贴一次，之后改设置不用重贴。</p>
+    <div id="links"></div>
+    <label for="roomShow">房间码（链接里的 room）</label>
+    <div class="row"><input type="text" id="roomShow" readonly><button id="newRoom">换新房间码</button></div>
+    <p class="note">别把链接公开，知道房间码的人能改你的 overlay。</p>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js"></script>
+<script src="shared.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  const q = new URLSearchParams(location.search);
+  let room = (q.get('room') || ls.get('mla_room') || newRoom()).replace(/[^a-z0-9]/gi, '').slice(0, 32);
+  ls.set('mla_room', room);
+  let st; try { st = cleanState(JSON.parse(ls.get('mla_state'))); } catch { st = cleanState(DEFAULT_STATE); }
+  let sync, pushTimer;
+
+  const toast = t => { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600); };
+  const base = location.href.replace(/[^/]*(\?.*)?(#.*)?$/, '');
+  const overlayUrl = w => base + 'overlay.html?room=' + room + (w ? '&widget=' + w : '');
+
+  function push() {
+    st.ts = Date.now();
+    ls.set('mla_state', JSON.stringify(st));
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => { if (sync) sync.sendState(st); }, 200);
+    const pv = $('pv').contentWindow && $('pv').contentWindow.__overlay;
+    if (pv) pv.render(cleanState(st));
+  }
+
+  // ---- fill the form from state
+  function fill() {
+    $('live').checked = st.live; $('name').value = st.name; $('rating').value = st.rating; $('bubble').value = st.bubble;
+    for (const k of ['showHud', 'showMission', 'showComp']) $(k).checked = st[k];
+    $('side').value = st.side;
+    for (const k of ['scale', 'compBottom', 'hudTop']) { $(k).value = st[k]; $(k + 'V').textContent = k === 'scale' ? st.scale + '×' : st[k] + 'px'; }
+    drawMissions(); drawComps();
+  }
+
+  function drawMissions() {
+    $('missions').innerHTML = st.missions.map((m, i) => `
+      <div class="mrow">
+        <input type="text" id="mt${i}" aria-label="任务 ${i + 1} 名字" maxlength="30">
+        <input type="number" id="md${i}" aria-label="任务 ${i + 1} 已完成" min="0">
+        <input type="number" id="mn${i}" aria-label="任务 ${i + 1} 目标" min="1">
+        <div class="step"><button data-m="${i}" data-d="-1">−1</button><button data-m="${i}" data-d="1">+1</button><button data-m="${i}" data-d="0">重置</button></div>
+      </div>`).join('');
+    st.missions.forEach((m, i) => { $('mt' + i).value = m.t; $('md' + i).value = m.d; $('mn' + i).value = m.n; });
+  }
+  $('missions').addEventListener('input', e => {
+    const m = /^m([tdn])(\d)$/.exec(e.target.id); if (!m) return;
+    const it = st.missions[m[2]];
+    if (m[1] === 't') it.t = e.target.value.slice(0, 30);
+    else it[m[1]] = Math.max(m[1] === 'n' ? 1 : 0, Math.round(Number(e.target.value) || 0));
+    push();
+  });
+  $('missions').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]'); if (!b) return;
+    const it = st.missions[b.dataset.m], d = Number(b.dataset.d);
+    const wasDone = it.d >= it.n;
+    it.d = d === 0 ? 0 : Math.max(0, it.d + d);
+    $('md' + b.dataset.m).value = it.d;
+    push();
+    if (!wasDone && it.d >= it.n && sync) sync.sendFx({ fx: 'SAY', text: '任务完成：' + it.t + '！' });
+  });
+
+  const COMP_NAMES = { pink: '小粉', mint: '薄荷', sky: '天蓝', custom: '我的图' };
+  function drawComps() {
+    $('comps').innerHTML = ['pink', 'mint', 'sky', 'custom'].map(k =>
+      `<button data-c="${k}" aria-pressed="${st.comp === k}">${k === 'custom' ? (st.img ? '<img alt="">' : '<svg viewBox="0 0 10 10"><text x="5" y="7" font-size="6" text-anchor="middle">＋</text></svg>') : companionSVG(k)}<span>${COMP_NAMES[k]}</span></button>`).join('');
+    const img = $('comps').querySelector('img'); if (img) img.src = st.img;
+  }
+  $('comps').addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]'); if (!b) return;
+    if (b.dataset.c === 'custom' && !st.img) { $('upload').click(); return; }
+    st.comp = b.dataset.c; drawComps(); push();
+  });
+  // Downscale uploads so the shared state stays small (MQTT message)
+  $('upload').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      st.img = c.toDataURL('image/png'); st.comp = 'custom';
+      drawComps(); push(); toast('角色图已更新');
+    } catch { toast('这张图读不到，换一张试试'); }
+    e.target.value = '';
+  });
+
+  // ---- simple fields
+  $('live').onchange = e => { st.live = e.target.checked; push(); };
+  $('name').oninput = e => { st.name = e.target.value; push(); };
+  $('rating').oninput = e => { st.rating = Math.max(0, Math.round(Number(e.target.value) || 0)); push(); };
+  document.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => { st.rating += Number(b.dataset.r); $('rating').value = st.rating; push(); });
+  $('bubble').oninput = e => { st.bubble = e.target.value; push(); };
+  $('clearBubble').onclick = () => { st.bubble = ''; $('bubble').value = ''; push(); };
+  for (const k of ['showHud', 'showMission', 'showComp']) $(k).onchange = e => { st[k] = e.target.checked; push(); };
+  $('side').onchange = e => { st.side = e.target.value; push(); };
+  for (const k of ['scale', 'compBottom', 'hudTop']) $(k).oninput = e => { st[k] = Number(e.target.value); $(k + 'V').textContent = k === 'scale' ? st.scale + '×' : st[k] + 'px'; push(); };
+
+  // ---- one-shot effects and lines
+  function fx(m) {
+    const pv = $('pv').contentWindow && $('pv').contentWindow.__overlay;
+    if (pv) pv.fx(m);
+    if (!sync || !sync.sendFx(m)) toast('还没连上，直播画面收不到');
+  }
+  document.querySelectorAll('button[data-fx]').forEach(b => b.onclick = () => fx({ fx: b.dataset.fx }));
+  $('sayBtn').onclick = () => { const t = $('say').value.trim(); if (!t) return; fx({ fx: 'SAY', text: t }); $('say').value = ''; };
+  const LINES = ['欢迎新朋友！', '谢谢关注～', '下一首打什么？留言告诉我！', '手热了，冲 AP！', '休息一下，马上回来', '谢谢大家今天陪我！'];
+  $('chips').innerHTML = LINES.map(t => `<button>${t}</button>`).join('');
+  $('chips').onclick = e => { if (e.target.tagName === 'BUTTON') fx({ fx: 'SAY', text: e.target.textContent }); };
+
+  // ---- links
+  function drawLinks() {
+    const L = [['', '整版 overlay（推荐，1 个 widget 全部搞定）'], ['status', '只有顶部状态'], ['mission', '只有今日任务'], ['airi', '只有角色 + 对话']];
+    $('links').innerHTML = L.map(([w, t], i) => `<div><label>${t}</label><div class="link"><code id="l${i}"></code><button data-copy="l${i}">复制</button></div></div>`).join('');
+    L.forEach(([w], i) => $('l' + i).textContent = overlayUrl(w));
+    $('roomShow').value = room;
+    $('pv').src = overlayUrl('') + '&preview=1';
+  }
+  $('links').onclick = async e => {
+    const b = e.target.closest('button[data-copy]'); if (!b) return;
+    try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); toast('已复制'); }
+    catch { const r = document.createRange(); r.selectNodeContents($(b.dataset.copy)); getSelection().removeAllRanges(); getSelection().addRange(r); toast('请长按复制'); }
+  };
+  $('newRoom').onclick = () => {
+    room = newRoom(); ls.set('mla_room', room); drawLinks(); start();
+    toast('新房间码好了，记得把新链接贴进 PRISM');
+  };
+
+  // ---- sync
+  const STATUS = { connecting: '连接中…', online: '已连接：改动会实时同步', offline: '没连上，正在重试…' };
+  let gen = 0;
+  function start() {
+    const my = ++gen;
+    sync = connectSync(room, {
+      onStatus: s => { if (my !== gen) return; $('status').className = 'status ' + s; $('status').lastChild.textContent = STATUS[s]; if (s === 'online') push(); },
+      onState: () => {}  // control is the source of truth; ignore echoes
+    });
+  }
+
+  $('pv').addEventListener('load', () => { const pv = $('pv').contentWindow.__overlay; if (pv) pv.render(cleanState(st)); });
+  fill(); drawLinks(); start();
+}
+</script>
+</body>
+</html>
